@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import "./App.css";
 import AuthPanel from "./AuthPanel";
 import ContinueWatching from "./ContinueWatching";
+import Recommendations from "./Recommendations";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
@@ -90,99 +91,96 @@ export default function App() {
     return () => controller.abort();
   }, [submittedSearch]);
 
-  
-async function toggleWatchlist(item) {
-  const exists = watchlist.some((entry) => entry.id === item.id);
+  async function toggleWatchlist(item) {
+    const exists = watchlist.some((entry) => entry.id === item.id);
 
-  if (!token || !user) {
-    const updated = exists
-      ? watchlist.filter((entry) => entry.id !== item.id)
-      : [...watchlist, item];
+    if (!token || !user) {
+      const updated = exists
+        ? watchlist.filter((entry) => entry.id !== item.id)
+        : [...watchlist, item];
 
-    setWatchlist(updated);
-    localStorage.setItem("animesage-watchlist", JSON.stringify(updated));
-    return;
-  }
-
-  try {
-    const response = await fetch(
-      exists
-        ? `${API_URL}/api/watchlist/${item.id}`
-        : `${API_URL}/api/watchlist`,
-      {
-        method: exists ? "DELETE" : "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        ...(exists
-          ? {}
-          : {
-              body: JSON.stringify({
-                animeId: item.id,
-                title: item.title,
-                coverImage: item.coverImage || "",
-              }),
-            }),
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "Unable to update your watchlist.");
+      setWatchlist(updated);
+      localStorage.setItem("animesage-watchlist", JSON.stringify(updated));
+      return;
     }
 
-    const updated = data.watchlist.map((entry) => ({
-      id: entry.animeId,
-      title: entry.title,
-      coverImage: entry.coverImage,
-    }));
-
-    setWatchlist(updated);
-    localStorage.setItem("animesage-watchlist", JSON.stringify(updated));
-  } catch (error) {
-    alert(error.message);
-  }
-}
-
-
-useEffect(() => {
-  if (!token || !user) return;
-
-  const controller = new AbortController();
-
-  async function loadWatchlist() {
     try {
-      const response = await fetch(`${API_URL}/api/watchlist`, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        throw new Error("Unable to load your saved anime.");
-      }
+      const response = await fetch(
+        exists
+          ? `${API_URL}/api/watchlist/${item.id}`
+          : `${API_URL}/api/watchlist`,
+        {
+          method: exists ? "DELETE" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          ...(exists
+            ? {}
+            : {
+                body: JSON.stringify({
+                  animeId: item.id,
+                  title: item.title,
+                  coverImage: item.coverImage || "",
+                }),
+              }),
+        },
+      );
 
       const data = await response.json();
-      const saved = data.watchlist.map((entry) => ({
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to update your watchlist.");
+      }
+
+      const updated = data.watchlist.map((entry) => ({
         id: entry.animeId,
         title: entry.title,
         coverImage: entry.coverImage,
       }));
 
-      setWatchlist(saved);
-      localStorage.setItem("animesage-watchlist", JSON.stringify(saved));
+      setWatchlist(updated);
+      localStorage.setItem("animesage-watchlist", JSON.stringify(updated));
     } catch (error) {
-      if (error.name !== "AbortError") {
-        console.error(error.message);
-      }
+      alert(error.message);
     }
   }
 
-  loadWatchlist();
-  return () => controller.abort();
-}, [token, user]);
+  useEffect(() => {
+    if (!token || !user) return;
 
+    const controller = new AbortController();
+
+    async function loadWatchlist() {
+      try {
+        const response = await fetch(`${API_URL}/api/watchlist`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error("Unable to load your saved anime.");
+        }
+
+        const data = await response.json();
+        const saved = data.watchlist.map((entry) => ({
+          id: entry.animeId,
+          title: entry.title,
+          coverImage: entry.coverImage,
+        }));
+
+        setWatchlist(saved);
+        localStorage.setItem("animesage-watchlist", JSON.stringify(saved));
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          console.error(error.message);
+        }
+      }
+    }
+
+    loadWatchlist();
+    return () => controller.abort();
+  }, [token, user]);
 
   function submitSearch(event) {
     event.preventDefault();
@@ -200,12 +198,12 @@ useEffect(() => {
     setUser(newUser);
   }
 
-function handleLogout() {
-  localStorage.removeItem("animesage-token");
-  setToken("");
-  setUser(null);
-  setWatchlist([]);
-}
+  function handleLogout() {
+    localStorage.removeItem("animesage-token");
+    setToken("");
+    setUser(null);
+    setWatchlist([]);
+  }
 
   useEffect(() => {
     if (!token) {
@@ -384,6 +382,10 @@ function handleLogout() {
             </section>
 
             <ContinueWatching token={token} />
+            <Recommendations
+              onSelect={setSelected}
+              selectedAnimeId={selected?.id}
+            />
 
             {watchlist.length > 0 && (
               <section className="section watchlist-section" id="watchlist">
@@ -441,7 +443,8 @@ function handleLogout() {
                   ))}
                 </div>
                 <p className="detail-description">
-                  {selected.description?.replace(/<[^>]*>/g, "") || "No description available."}
+                  {selected.description?.replace(/<[^>]*>/g, "") ||
+                    "No description available."}
                 </p>
                 <button
                   className="primary-button"
